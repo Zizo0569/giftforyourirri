@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A Quest For Rirri 🕹️</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Dancing+Script:wght@600;700&family=EB+Garamond:ital,wght@0,400;0,500;1,500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0f0f1e;
+    --panel:#1a1a2e;
+    --red:#ff004d;
+    --blue:#29adff;
+    --yellow:#ffec27;
+    --green:#00e756;
+    --white:#fff1e8;
+    --purple:#7e2553;
+  }
+
+  *{margin:0;padding:0;box-sizing:border-box;}
+
+  body{
+    background: var(--ink);
+    color: var(--white);
+    font-family:'VT323', monospace;
+    min-height:100vh;
+    overflow-x:hidden;
+    image-rendering: pixelated;
+  }
+
+  .screen{
+    min-height:100vh;
+    display:none;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    position:relative;
+    padding: 40px 20px;
+    text-align:center;
+  }
+  .screen.active{ display:flex; }
+
+  /* scanline overlay for retro CRT feel */
+  body::after{
+    content:"";
+    position:fixed; inset:0; pointer-events:none; z-index:100;
+    background: repeating-linear-gradient(
+      0deg, rgba(0,0,0,0.15) 0px, rgba(0,0,0,0.15) 1px,
+      transparent 1px, transparent 3px
+    );
+    opacity:0.4;
+  }
+
+  .pixel-stars{ position:fixed; inset:0; z-index:0; pointer-events:none; }
+  .pixel-stars span{
+    position:absolute; width:3px; height:3px; background:var(--white);
+    animation: blink 1.6s steps(2) infinite;
+  }
+  @keyframes blink{ 50%{opacity:0.15;} }
+
+  /* pixel border trick using clip-path stair steps */
+  .pixel-frame{
+    clip-path: polygon(
+      0px 8px, 8px 8px, 8px 0px, calc(100% - 8px) 0px, calc(100% - 8px) 8px, 100% 8px,
+      100% calc(100% - 8px), calc(100% - 8px) calc(100% - 8px), calc(100% - 8px) 100%,
+      8px 100%, 8px calc(100% - 8px), 0px calc(100% - 8px)
+    );
+  }
+
+  h1, h2, .pixel-font{ font-family:'Press Start 2P', monospace; }
+
+  /* TITLE SCREEN */
+  .logo{
+    font-size: clamp(20px, 5vw, 36px);
+    color: var(--yellow);
+    text-shadow: 4px 4px 0 var(--red);
+    line-height: 1.6;
+    margin-bottom: 10px;
+    letter-spacing: 2px;
+  }
+  .logo .heart{ color: var(--red); }
+  .sub-pixel{
+    font-size: 13px;
+    color: var(--blue);
+    letter-spacing: 3px;
+    margin-bottom: 60px;
+  }
+  .press-start{
+    font-size: 18px;
+    color: var(--white);
+    background: var(--red);
+    border: none;
+    padding: 18px 34px;
+    cursor: pointer;
+    animation: blinkbtn 1s steps(2) infinite;
+    letter-spacing: 2px;
+  }
+  .press-start:hover{ background: var(--yellow); color: var(--ink); }
+  @keyframes blinkbtn{ 50%{ opacity:0.5; } }
+
+  .player-sprite{
+    width: 48px; height: 48px;
+    margin-bottom: 34px;
+    position: relative;
+  }
+  .player-sprite::before{
+    content:"♥";
+    font-size: 44px;
+    color: var(--red);
+    text-shadow: 6px 0 0 var(--red), -6px 0 0 var(--red), 0 6px 0 var(--red), 0 -6px 0 var(--red);
+    animation: floaty 1.4s ease-in-out infinite;
+    display:block;
+  }
+  @keyframes floaty{ 0%,100%{ transform: translateY(0);} 50%{ transform: translateY(-10px);} }
+
+  /* MENU SCREEN */
+  .menu-title{
+    font-size: clamp(16px, 3.5vw, 22px);
+    color: var(--yellow);
+    margin-bottom: 12px;
+    text-shadow: 3px 3px 0 var(--purple);
+  }
+  .menu-sub{
+    font-size: 15px;
+    color: var(--blue);
+    margin-bottom: 50px;
+    letter-spacing: 2px;
+  }
+  .cards{
+    display:flex; gap: 34px; flex-wrap:wrap; justify-content:center;
+  }
+  .card{
+    width: 220px;
+    background: var(--panel);
+    padding: 30px 20px 26px;
+    cursor:pointer;
+    border: 4px solid var(--white);
+    transition: transform 0.15s ease;
+  }
+  .card:hover{ transform: translateY(-8px); border-color: var(--yellow); }
+  .card .icon{ font-size: 46px; margin-bottom: 18px; filter: drop-shadow(3px 3px 0 var(--ink)); }
+  .card .name{ font-size: 13px; color: var(--white); margin-bottom: 10px; letter-spacing:1px; line-height:1.6; }
+  .card .go{ font-size: 12px; color: var(--green); letter-spacing:2px; }
+  .card.locked{ opacity:0.4; cursor:not-allowed; }
+
+  .back-btn{
+    margin-top: 50px;
+    font-family:'Press Start 2P', monospace;
+    font-size: 11px;
+    color: var(--blue);
+    background:none; border: 2px solid var(--blue);
+    padding: 12px 20px;
+    cursor:pointer;
+    letter-spacing: 1px;
+  }
+  .back-btn:hover{ background: var(--blue); color: var(--ink); }
+
+  /* GIFT 1 - OLD LETTER SCREEN */
+  #screen-letter{
+    background: radial-gradient(ellipse at center, #3a2b1f 0%, #1c140d 80%);
+  }
+  .paper{
+    max-width: 620px;
+    width: 100%;
+    background:
+      linear-gradient(#f4e8d0, #ecdcb8);
+    background-blend-mode: multiply;
+    padding: 60px 50px 50px;
+    position: relative;
+    box-shadow: 0 30px 70px rgba(0,0,0,0.6);
+    color: #3a2418;
+    font-family:'EB Garamond', serif;
+    text-align:left;
+    border: 1px solid #c9ad7f;
+  }
+  .paper::before{
+    content:"";
+    position:absolute; inset:14px;
+    border: 1px solid rgba(58,36,24,0.25);
+    pointer-events:none;
+  }
+  .wax-seal{
+    position:absolute; top:-26px; right:40px;
+    width: 60px; height:60px;
+    background: radial-gradient(circle at 35% 30%, #b0263f, #7c1329);
+    border-radius: 50%;
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Dancing Script', cursive;
+    font-size: 26px;
+    color: rgba(255,255,255,0.85);
+    box-shadow: 0 6px 14px rgba(0,0,0,0.5);
+    transform: rotate(-8deg);
+  }
+  .paper h3{
+    font-family:'Dancing Script', cursive;
+    font-size: 30px;
+    margin-bottom: 22px;
+    color: #5a2e17;
+  }
+  .paper p{
+    font-size: 19px;
+    line-height: 1.85;
+    margin-bottom: 18px;
+  }
+  .paper .signature{
+    font-family:'Dancing Script', cursive;
+    font-size: 28px;
+    margin-top: 20px;
+    color: #5a2e17;
+  }
+  .paper .caps{ letter-spacing: 2px; font-weight: 600; }
+
+  /* GIFT 2 - CHEST SCREEN */
+  #screen-chest{ background: radial-gradient(ellipse at center, #16283a 0%, var(--ink) 75%); }
+  .chest-wrap{ margin-bottom: 20px; }
+  .chest{
+    font-size: 90px;
+    cursor:pointer;
+    filter: drop-shadow(4px 6px 0 rgba(0,0,0,0.5));
+    transition: transform 0.2s ease;
+    user-select:none;
+  }
+  .chest:hover{ transform: scale(1.06); }
+  .chest.opened{ animation: pop 0.4s ease; pointer-events:none; }
+  @keyframes pop{ 0%{ transform: scale(1);} 50%{ transform: scale(1.2);} 100%{ transform: scale(1);} }
+  .chest-hint{ font-size: 15px; color: var(--yellow); letter-spacing: 2px; margin-top: 10px; }
+
+  .photos{
+    display:none;
+    gap: 26px;
+    flex-wrap: wrap;
+    justify-content:center;
+    margin-top: 40px;
+  }
+  .photos.show{ display:flex; }
+  .polaroid{
+    background: var(--white);
+    padding: 14px 14px 40px;
+    width: 190px;
+    box-shadow: 0 14px 30px rgba(0,0,0,0.5);
+    transform: rotate(var(--r));
+    position:relative;
+  }
+  .polaroid:nth-child(1){ --r: -6deg; }
+  .polaroid:nth-child(2){ --r: 3deg; }
+  .polaroid:nth-child(3){ --r: -2deg; }
+  .photo-slot{
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    background: repeating-linear-gradient(45deg, #2b2b3d, #2b2b3d 10px, #23232f 10px, #23232f 20px);
+    display:flex; align-items:center; justify-content:center;
+    font-size: 34px;
+    color: rgba(255,255,255,0.4);
+  }
+  .photo-title{
+    font-family:'Dancing Script', cursive;
+    font-size: 22px;
+    color: #2a2a2a;
+    text-align:center;
+    margin-top: 10px;
+  }
+
+  footer.credit{
+    margin-top: 60px;
+    font-size: 13px;
+    color: rgba(255,241,232,0.35);
+    letter-spacing: 2px;
+  }
+
+  @media (max-width:480px){
+    .paper{ padding: 44px 26px 36px; }
+    .cards{ gap:20px; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="pixel-stars" id="pixelStars"></div>
+
+<!-- SCREEN 1: TITLE -->
+<section class="screen active" id="screen-title">
+  <div class="player-sprite"></div>
+  <h1 class="logo">A QUEST<br>FOR <span class="heart">RIRRI</span></h1>
+  <p class="sub-pixel">2 SECRET GIFTS AWAIT</p>
+  <button class="press-start pixel-font" onclick="goTo('screen-menu')">PRESS START</button>
+</section>
+
+<!-- SCREEN 2: MENU -->
+<section class="screen" id="screen-menu">
+  <h2 class="menu-title">SELECT YOUR GIFT</h2>
+  <p class="menu-sub pixel-font" style="font-size:11px;">USE MOUSE / TOUCH TO CHOOSE</p>
+  <div class="cards">
+    <div class="card pixel-frame" onclick="goTo('screen-letter')">
+      <div class="icon">📜</div>
+      <div class="name pixel-font">GIFT 1<br>THE LETTER</div>
+      <div class="go">▶ OPEN</div>
+    </div>
+    <div class="card pixel-frame" onclick="goTo('screen-chest')">
+      <div class="icon">🗝️</div>
+      <div class="name pixel-font">GIFT 2<br>THE MEMORIES</div>
+      <div class="go">▶ OPEN</div>
+    </div>
+  </div>
+</section>
+
+<!-- SCREEN 3: LETTER -->
+<section class="screen" id="screen-letter">
+  <div class="paper pixel-frame">
+    <div class="wax-seal">Z</div>
+    <h3>My beloved,</h3>
+    <p>I'm so excited to write to you for the first time! I'm really bad at lettering, lol. I wanted to make you a little something to remind you how amazing you are. When I met you, I had no idea how madly in love with you I would become. You have made my life so much worth living. I will never be able to thank you enough for that.</p>
+    <p>You are such a warm and welcoming person. I know when I'm with you, I'll always be safe and taken care of. I love you more than anything else on this earth, you are the most important thing to me. I will always, <span class="caps">ALWAYS</span>, be here for you babe. I will be your shoulder to lean on, your distraction when you want to escape, and everything else in between. I know we have got a long road ahead of us, but I am willing to stick it out. Remember that you are so special to me and have a special place in my heart and mind.</p>
+    <p>You are my dil and jaan.<br>You make me complete.<br>You are my sweetheart, my best friend, and most importantly, my Sukoon Jaan.<br>I love you so much. I didn't know what love meant until I met you.</p>
+    <p class="caps" style="text-align:center; letter-spacing:3px;">MY LOVE</p>
+    <p class="signature">With all my love, 😍</p>
+  </div>
+  <button class="back-btn" onclick="goTo('screen-menu')">◀ BACK TO MENU</button>
+</section>
+
+<!-- SCREEN 4: CHEST / PHOTOS -->
+<section class="screen" id="screen-chest">
+  <h2 class="menu-title">GIFT 2: MEMORIES</h2>
+  <div class="chest-wrap">
+    <div class="chest" id="chestIcon" onclick="openChest()">🔒📦</div>
+    <div class="chest-hint pixel-font" id="chestHint" style="font-size:10px;">TAP THE CHEST</div>
+  </div>
+
+  <!--
+    ✏️ EDIT HERE:
+    Replace the emoji inside each .photo-slot div with an <img src="your-photo.jpg" style="width:100%;height:100%;object-fit:cover;">
+    Replace the text inside each .photo-title div with your own caption.
+  -->
+  <div class="photos" id="photosWrap">
+    <div class="polaroid">
+      <div class="photo-slot"><img src="firstdate.jpeg" style="width:100%;height:100%;object-fit:cover;"></div>
+      <div class="photo-title">Our First Date</div>
+    </div>
+    <div class="polaroid">
+      <div class="photo-slot"><img src="oneofthebest.jpeg" style="width:100%;height:100%;object-fit:cover;"></div>
+      <div class="photo-title">Best Memory</div>
+    </div>
+    <div class="polaroid">
+      <div class="photo-slot"><img src="outside.jpeg" style="width:100%;height:100%;object-fit:cover;"></div>
+      <div class="photo-title">Forever Us</div>
+    </div>
+  </div>
+
+  <button class="back-btn" onclick="goTo('screen-menu')">◀ BACK TO MENU</button>
+</section>
+
+<footer class="credit pixel-font" style="font-size:9px;">MADE WITH LOVE BY ZIZO</footer>
+
+<script>
+  function goTo(id){
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    window.scrollTo(0,0);
+  }
+
+  function openChest(){
+    const chest = document.getElementById('chestIcon');
+    const hint = document.getElementById('chestHint');
+    const photos = document.getElementById('photosWrap');
+    chest.textContent = '📦✨';
+    chest.classList.add('opened');
+    hint.style.display = 'none';
+    setTimeout(()=>{ photos.classList.add('show'); }, 300);
+  }
+
+  // pixel star field
+  const field = document.getElementById('pixelStars');
+  for(let i=0;i<40;i++){
+    const s = document.createElement('span');
+    s.style.left = Math.random()*100+'%';
+    s.style.top = Math.random()*100+'%';
+    s.style.animationDelay = (Math.random()*1.6)+'s';
+    field.appendChild(s);
+  }
+</script>
+
+</body>
+</html>
